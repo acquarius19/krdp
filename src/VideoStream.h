@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include "krdp_config.h"
+
 #include <memory>
 
 #include <QObject>
@@ -11,8 +13,12 @@
 #include <QRegion>
 #include <QSize>
 
+#if KRDP_HAVE_WAYLAND
 #include <PipeWireEncodedStream>
+#endif
+#if KRDP_HAVE_WAYLAND
 #include <PipeWireSourceStream>
+#endif
 #include <freerdp/server/rdpgfx.h>
 
 #include "VideoFrame.h"

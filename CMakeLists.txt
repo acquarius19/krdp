@@ -34,11 +34,16 @@ include(ECMQmlModule)
 include(ECMFindQmlModule)
 
 option(BUILD_EXAMPLES "Build example applications" ON)
-option(BUILD_PLASMA_SESSION "Build support for Plasma Screencasting extensions" ON)
+option(WITH_WAYLAND "Build Wayland client, PipeWire, libei and session support" ON)
+option(BUILD_PLASMA_SESSION "Build support for Plasma Screencasting extensions" ${WITH_WAYLAND})
+
+if(BUILD_PLASMA_SESSION AND NOT WITH_WAYLAND)
+    message(FATAL_ERROR "BUILD_PLASMA_SESSION requires WITH_WAYLAND=ON")
+endif()
 
 find_package(PkgConfig REQUIRED)
 
-find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED Core Concurrent Quick Gui Network DBus WaylandClient Qml)
+find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED Core Concurrent Quick Gui Network DBus Qml)
 
 find_package(Qt6GuiPrivate ${QT_MIN_VERSION} REQUIRED NO_MODULE)
 
@@ -47,7 +52,6 @@ find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS Config DBusAddons KCMUti
 find_package(FreeRDP 3.1 REQUIRED)
 find_package(WinPR 3.1 REQUIRED)
 find_package(FreeRDP-Server 3.1 REQUIRED)
-find_package(KPipeWire 5.27.80 REQUIRED)
 find_package(XKB REQUIRED)
 
 find_package(Qt6Keychain CONFIG)
@@ -70,7 +74,12 @@ set_package_properties(PAM PROPERTIES DESCRIPTION "PAM Libraries"
                        PURPOSE "Required for authentication"
                       )
 
-pkg_check_modules(Libei REQUIRED IMPORTED_TARGET libei-1.0>=1.6)
+
+if(WITH_WAYLAND)
+    find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED WaylandClient)
+    find_package(KPipeWire 5.27.80 REQUIRED)
+    pkg_check_modules(Libei REQUIRED IMPORTED_TARGET libei-1.0>=1.6)
+endif()
 
 ecm_find_qmlmodule(org.kde.kirigamiaddons.formcard REQUIRED)
 

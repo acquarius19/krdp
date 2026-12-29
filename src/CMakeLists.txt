@@ -3,7 +3,18 @@
 
 add_library(KRdp)
 
-if (BUILD_PLASMA_SESSION)
+if(WITH_WAYLAND)
+    set(KRDP_HAVE_WAYLAND 1)
+else()
+    set(KRDP_HAVE_WAYLAND 0)
+endif()
+configure_file(
+    ${CMAKE_CURRENT_SOURCE_DIR}/krdp_config.h.in
+    ${CMAKE_CURRENT_BINARY_DIR}/krdp_config.h
+    @ONLY
+)
+target_include_directories(KRdp PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>)
+if (WITH_WAYLAND AND BUILD_PLASMA_SESSION)
     qt6_generate_wayland_protocol_client_sources(KRdp
         PRIVATE_CODE
         FILES
@@ -20,8 +31,6 @@ target_sources(KRdp PRIVATE
     Clipboard.h
     DisplayControl.cpp
     DisplayControl.h
-    EiConnection.cpp
-    EiConnection.h
     RdpConnection.cpp
     Server.cpp
     Server.h
@@ -31,10 +40,6 @@ target_sources(KRdp PRIVATE
     PeerContext_p.h
     PortalSession.cpp
     PortalSession.h
-    VideoStream.cpp
-    VideoStream.h
-    VideoStreamSurface.cpp
-    VideoStreamSurface.h
     Cursor.cpp
     Cursor.h
     NetworkDetection.cpp
@@ -67,7 +72,6 @@ target_link_libraries(KRdp PUBLIC
     Qt::Gui
     Qt::Network
     Qt::DBus
-    Qt::WaylandClient
     Qt::GuiPrivate
 
     freerdp
@@ -78,12 +82,19 @@ target_link_libraries(KRdp PUBLIC
     ${PAM_LIBRARIES}
 
     KF6::ConfigCore
-    K::KPipeWire
-    K::KPipeWireRecord
-    K::KPipeWireDmaBuf
-    PkgConfig::Libei
     XKB::XKB
 )
+
+if(WITH_WAYLAND)
+    target_link_libraries(KRdp PUBLIC
+        Qt::WaylandClient
+        K::KPipeWire
+        K::KPipeWireRecord
+        K::KPipeWireDmaBuf
+        PkgConfig::Libei
+    )
+endif()
+
 
 set_target_properties(KRdp PROPERTIES
     VERSION ${PROJECT_VERSION}
@@ -95,3 +106,14 @@ install(TARGETS KRdp DESTINATION ${KDE_INSTALL_LIBDIR})
 ecm_qt_install_logging_categories(EXPORT KRdp DESTINATION ${KDE_INSTALL_LOGGINGCATEGORIESDIR})
 
 add_subdirectory(kcm)
+
+if(WITH_WAYLAND)
+    target_sources(KRdp PRIVATE
+        VideoStream.h
+        VideoStreamSurface.h
+        EiConnection.h
+        EiConnection.cpp
+        VideoStream.cpp
+        VideoStreamSurface.cpp
+    )
+endif()

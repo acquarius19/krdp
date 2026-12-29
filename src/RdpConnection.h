@@ -4,6 +4,8 @@
 
 #pragma once
 
+
+#include "krdp_config.h"
 #include <memory>
 #include <thread>
 
@@ -18,8 +20,10 @@ namespace KRdp
 
 class InputHandler;
 class Server;
+#if KRDP_HAVE_WAYLAND
 class VideoStream;
 class VideoStreamSurface;
+#endif
 class Cursor;
 class NetworkDetection;
 class Clipboard;
@@ -92,7 +96,9 @@ public:
     /**
      * The VideoStream instance associated with this session.
      */
+#if KRDP_HAVE_WAYLAND
     VideoStream *videoStream() const;
+#endif
     /**
      * The Cursor instance associated with this session.
      */

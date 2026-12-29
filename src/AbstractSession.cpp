@@ -168,4 +168,3 @@ void AbstractSession::setObjectSerial(quint64 objectSerial)
 }
 }
 
-#include "AbstractSession.moc"

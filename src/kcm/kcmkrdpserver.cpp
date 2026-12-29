@@ -1,3 +1,4 @@
+#include "krdp_config.h"
 // SPDX-FileCopyrightText: 2024 Akseli Lahtinen <akselmo@akselmo.dev>
 //
 // SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
@@ -6,7 +7,9 @@
 #include "krdpkcm_logging.h"
 #include "krdpserverdata.h"
 #include "krdpserversettings.h"
+#if KRDP_HAVE_WAYLAND
 #include <PipeWireRecord>
+#endif
 
 #include <KPluginFactory>
 #include <QClipboard>
@@ -228,9 +231,13 @@ void KRDPServerConfig::probeH264Support()
         m_h264Support = support;
         Q_EMIT h264SupportChanged();
     });
+#if KRDP_HAVE_WAYLAND
     watcher->setFuture(QtConcurrent::run([] {
         return PipeWireRecord().suggestedEncoders().contains(PipeWireRecord::H264Baseline);
     }));
+#else
+    Q_UNUSED(watcher)
+#endif
 }
 
 QStringList KRDPServerConfig::listenAddressList()

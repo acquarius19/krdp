@@ -51,6 +51,7 @@ ecm_qt_declare_logging_category(kcm_krdpserver
     EXPORT kcm_krdpserver
 )
 
+target_include_directories(kcm_krdpserver PRIVATE ${CMAKE_BINARY_DIR}/src)
 target_link_libraries(kcm_krdpserver PRIVATE
     Qt::Concurrent
     Qt::Quick
@@ -60,8 +61,12 @@ target_link_libraries(kcm_krdpserver PRIVATE
     KF6::KCMUtils
     KF6::KCMUtilsQuick
     KF6::I18n
-    K::KPipeWireRecord
 )
+
+if(WITH_WAYLAND)
+    target_link_libraries(kcm_krdpserver PRIVATE K::KPipeWireRecord)
+endif()
+
 
 # Link libsystemd when found and advertise feature to code
 if (Systemd_FOUND)

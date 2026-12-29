@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
 
 #include "SessionController.h"
+#include "krdp_config.h"
 #include "DisplayControl.h"
+#if KRDP_HAVE_WAYLAND
 #include "VideoStream.h"
+#endif
 
 #include <QAction>
 #include <QCoreApplication>
@@ -17,7 +20,9 @@
 
 #include <KLocalizedString>
 
+#if KRDP_HAVE_WAYLAND
 #include <PipeWireSourceStream>
+#endif
 
 #include <Clipboard.h>
 #include <Cursor.h>
@@ -30,7 +35,9 @@
 #include <PlasmaScreencastV1Session.h>
 #endif
 
+#if KRDP_HAVE_WAYLAND
 #include "VideoStream.h"
+#endif
 
 using namespace Qt::StringLiterals;
 
@@ -48,18 +55,27 @@ public:
         connect(session.get(), &KRdp::AbstractSession::started, this, &SessionWrapper::onSessionStarted);
         connect(session.get(), &KRdp::AbstractSession::clipboardDataChanged, connection->clipboard(), &KRdp::Clipboard::setServerData);
 
+#if KRDP_HAVE_WAYLAND
         connect(connection->videoStream(), &KRdp::VideoStream::cursorChanged, this, &SessionWrapper::onCursorUpdate);
+#endif
+#if KRDP_HAVE_WAYLAND
         connect(connection->videoStream(), &KRdp::VideoStream::sizeChanged, session.get(), &KRdp::AbstractSession::setSize);
+#endif
+#if KRDP_HAVE_WAYLAND
         connect(connection->videoStream(), &KRdp::VideoStream::enabledChanged, this, &SessionWrapper::onVideoStreamEnabledChanged);
+#endif
         connect(connection->inputHandler(), &KRdp::InputHandler::inputEvent, session.get(), &KRdp::AbstractSession::sendEvent);
         connect(connection->clipboard(), &KRdp::Clipboard::clientDataChanged, session.get(), [clipboard = connection->clipboard(), this]() {
             session->setClipboardData(clipboard->getClipboard());
         });
+#if KRDP_HAVE_WAYLAND
         connect(connection->displayControl(), &KRdp::DisplayControl::requestedScreenSizeChanged, connection->videoStream(), &KRdp::VideoStream::setRequestedSize);
+#endif
 
         connect(connection, &QObject::destroyed, this, &SessionWrapper::onConnectionDestroyed);
     }
 
+#if KRDP_HAVE_WAYLAND
     void onCursorUpdate(const PipeWireCursor &cursor)
     {
         if (!connection) {
@@ -71,17 +87,22 @@ public:
         update.image = cursor.texture;
         connection->cursor()->update(update);
     }
+#endif
 
+#if KRDP_HAVE_WAYLAND
     void onVideoStreamEnabledChanged()
     {
         connection->videoStream()->setStreamingEnabled(m_sessionStarted && connection->videoStream()->enabled());
     }
+#endif
 
     void onSessionStarted()
     {
         m_sessionStarted = true;
+#if KRDP_HAVE_WAYLAND
         connection->videoStream()->setPipeWireSource(session->nodeId(), session->objectSerial(), session->takePipeWireFd());
         connection->videoStream()->setStreamingEnabled(connection->videoStream()->enabled());
+#endif
     }
 
     void onConnectionDestroyed()
@@ -231,8 +252,10 @@ void SessionController::onNewConnection(KRdp::RdpConnection *newConnection)
                 break;
             }
         }
+#if KRDP_HAVE_WAYLAND
         wrapper->connection->videoStream()->setAdaptiveQuality(m_adaptiveQuality);
         wrapper->connection->videoStream()->setVideoQuality(m_quality.value());
+#endif
         connect(wrapper.get(), &SessionWrapper::connectionDestroyed, this, [this](SessionWrapper *wrapper) {
             m_wrappers.erase(std::remove_if(m_wrappers.begin(),
                                             m_wrappers.end(),

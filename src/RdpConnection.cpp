@@ -1,3 +1,4 @@
+#include "krdp_config.h"
 // SPDX-FileCopyrightText: 2023 Arjen Hiemstra <ahiemstra@heimr.nl>
 //
 // This file is roughly based on grd-session-rdp.c from gnome-remote-desktop,
@@ -34,7 +35,9 @@
 #include "NetworkDetection.h"
 #include "PeerContext_p.h"
 #include "Server.h"
+#if KRDP_HAVE_WAYLAND
 #include "VideoStream.h"
+#endif
 
 #include <KUser>
 
@@ -157,7 +160,7 @@ out_fail:
 static int pamAuthenticate(const QString &user, const QString &password)
 {
     int pam_status = 0;
-    RdpConnectionPamHandle info = {0};
+    RdpConnectionPamHandle info = {};
 
     info.appdata.user = user.toLatin1();
     info.appdata.password = password.toLatin1();
@@ -248,7 +251,9 @@ public:
     qintptr socketHandle;
 
     std::unique_ptr<InputHandler> inputHandler;
+#if KRDP_HAVE_WAYLAND
     std::unique_ptr<VideoStream> videoStream;
+#endif
     std::unique_ptr<Cursor> cursor;
     std::unique_ptr<NetworkDetection> networkDetection;
     std::unique_ptr<Clipboard> clipboard;
@@ -284,6 +289,7 @@ RdpConnection::RdpConnection(Server *server, qintptr socketHandle)
     d->socketHandle = socketHandle;
 
     d->inputHandler = std::make_unique<InputHandler>(this);
+#if KRDP_HAVE_WAYLAND
     d->videoStream = std::make_unique<VideoStream>(this);
     connect(d->videoStream.get(), &VideoStream::closed, this, [this]() {
         if (d->state == State::Running || d->state == State::Streaming) {
@@ -291,6 +297,7 @@ RdpConnection::RdpConnection(Server *server, qintptr socketHandle)
             d->requestStop();
         }
     });
+#endif
     d->cursor = std::make_unique<Cursor>(this);
     d->networkDetection = std::make_unique<NetworkDetection>(this);
     d->clipboard = std::make_unique<Clipboard>(this);
@@ -367,10 +374,12 @@ InputHandler *RdpConnection::inputHandler() const
     return d->inputHandler.get();
 }
 
+#if KRDP_HAVE_WAYLAND
 KRdp::VideoStream *RdpConnection::videoStream() const
 {
     return d->videoStream.get();
 }
+#endif
 
 Cursor *RdpConnection::cursor() const
 {
@@ -466,7 +475,11 @@ void RdpConnection::initialize()
     freerdp_settings_set_bool(settings, FreeRDP_SupportGraphicsPipeline, true);
     freerdp_settings_set_bool(settings, FreeRDP_GfxAVC444, false);
     freerdp_settings_set_bool(settings, FreeRDP_GfxAVC444v2, false);
+#if KRDP_HAVE_WAYLAND
     freerdp_settings_set_bool(settings, FreeRDP_GfxH264, !VideoStream::h264Disabled());
+#else
+    freerdp_settings_set_bool(settings, FreeRDP_GfxH264, false);
+#endif
     freerdp_settings_set_bool(settings, FreeRDP_GfxProgressive, true);
     freerdp_settings_set_bool(settings, FreeRDP_SmartSizing, true);
 
@@ -578,10 +591,12 @@ void RdpConnection::run(std::stop_token stopToken)
             if (!d->displayControl->initialize()) {
                 break;
             }
+#if KRDP_HAVE_WAYLAND
             if (!d->videoStream->initialize()) {
                 break;
             }
             d->videoStream->setEnabled(true);
+#endif
         }
 
         if (drdynvcJoined != lastDrdynvcJoined || drdynvcState != lastDrdynvcState) {
@@ -591,13 +606,14 @@ void RdpConnection::run(std::stop_token stopToken)
 
         if (d->peer->connected && d->state == State::Activated && drdynvcJoined) {
             if (drdynvcState == DRDYNVC_STATE_READY) {
+#if KRDP_HAVE_WAYLAND
                 if (!d->videoStream->openChannel()) {
                     qCWarning(KRDP) << "Unable to open RDPGFX channel";
-                } else {
+                }
+#endif
                     setState(State::Streaming);
                 }
             }
-        }
 
         d->networkDetection->update();
     }
@@ -664,12 +680,14 @@ bool RdpConnection::onActivate()
         d->qualitySeeded = true;
         const uint32_t connectionType = freerdp_settings_get_uint32(d->peer->context->settings, FreeRDP_ConnectionType);
         if (const auto seed = qualitySeedForConnectionType(connectionType)) {
+#if KRDP_HAVE_WAYLAND
             QMetaObject::invokeMethod(
                 d->videoStream.get(),
                 [videoStream = d->videoStream.get(), seed = *seed]() {
                     videoStream->seedQuality(seed);
                 },
                 Qt::QueuedConnection);
+#endif
         }
     }
 
@@ -717,18 +735,24 @@ bool RdpConnection::onClose()
 {
     d->displayControl->close();
     d->clipboard->close();
+#if KRDP_HAVE_WAYLAND
     d->videoStream->close();
+#endif
     setState(State::Closed);
     return true;
 }
 
 bool RdpConnection::onSuppressOutput(uint8_t allow)
+
 {
+    Q_UNUSED(allow);
+#if KRDP_HAVE_WAYLAND
     if (allow) {
         d->videoStream->setEnabled(true);
     } else {
         d->videoStream->setEnabled(false);
     }
+#endif
 
     return true;
 }

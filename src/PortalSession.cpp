@@ -1,3 +1,4 @@
+#include "krdp_config.h"
 // SPDX-FileCopyrightText: 2023 Arjen Hiemstra <ahiemstra@heimr.nl>
 //
 // SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
@@ -10,7 +11,9 @@
 #include <KConfigGroup>
 #include <KSharedConfig>
 
+#if KRDP_HAVE_WAYLAND
 #include "EiConnection.h"
+#endif
 #include "PortalSession_p.h"
 #include "krdp_logging.h"
 #include "xdp_dbus_remotedesktop_interface.h"
@@ -99,7 +102,9 @@ public:
     QDBusObjectPath sessionPath;
     QString mappingId;
 
+#if KRDP_HAVE_WAYLAND
     std::unique_ptr<EiConnection> eiConnection;
+#endif
 };
 
 QString createHandleToken()
@@ -148,9 +153,13 @@ void PortalSession::start()
 
 void PortalSession::sendEvent(const std::shared_ptr<QEvent> &event)
 {
+#if KRDP_HAVE_WAYLAND
     if (isStarted() && d->eiConnection) {
         d->eiConnection->sendEvent(event, size(), d->mappingId);
     }
+#else
+    Q_UNUSED(event)
+#endif
 }
 
 void PortalSession::onCreateSession(uint code, const QVariantMap &result)
@@ -308,12 +317,16 @@ void PortalSession::connectToEis()
             return;
         }
 
+#if KRDP_HAVE_WAYLAND
         d->eiConnection = std::make_unique<EiConnection>(reply.value().takeFileDescriptor(), this);
         if (!d->eiConnection->isValid()) {
             Q_EMIT error();
             return;
         }
+#if KRDP_HAVE_WAYLAND
         connect(d->eiConnection.get(), &EiConnection::error, this, &PortalSession::error);
+#endif
+#endif
     });
 }
 }
